@@ -41,3 +41,6 @@ example
 # generated native folders
 /ios
 /android
+
+# Blender working files (rebuild with render/build_human.py)
+render/out/

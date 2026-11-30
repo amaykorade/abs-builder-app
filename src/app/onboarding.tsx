@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
-import { Button, Card, Chip, ProgressBar, Screen, Stat, Stepper, Text } from '@/components/ui';
+import { ExerciseDemo } from '@/components/exercise-demo';
+import { Button, Card, Chip, Icon, ProgressBar, Screen, Stat, Stepper, Text } from '@/components/ui';
 import { Colors, Spacing } from '@/constants/theme';
 import { absBodyFat, dailyTargets, weeksToAbs, type Profile } from '@/lib/plan';
 import { useAppStore } from '@/store/app-store';
@@ -25,7 +26,21 @@ export default function Onboarding() {
     {
       title: 'Build abs that actually show',
       subtitle: 'Everyone has abs. You see them when you train your core and lose the fat on top. This plan does both.',
-      body: null,
+      body: (
+        <>
+          <ExerciseDemo exerciseId="crunch" label="Crunch" />
+          {[
+            'Watch every move in 3D before you do it',
+            '10–15 minute workouts that get harder each week',
+            'Every set tracked, so you see real progress',
+          ].map((t) => (
+            <View key={t} style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.sm }}>
+              <Icon name="check" size={18} color={Colors.accent} />
+              <Text>{t}</Text>
+            </View>
+          ))}
+        </>
+      ),
     },
     {
       title: 'Your sex',

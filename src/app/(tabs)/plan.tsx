@@ -1,7 +1,7 @@
 import { Link, router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
-import { Card, Icon, ProgressBar, Screen, Text } from '@/components/ui';
+import { Card, FocusTag, Icon, ProgressBar, Screen, Text } from '@/components/ui';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import { EXERCISES } from '@/lib/exercises';
 import { TOTAL_WEEKS, totalSessions } from '@/lib/plan';
@@ -49,13 +49,14 @@ export default function Plan() {
         {EXERCISES.map((e, i) => (
           <Link key={e.id} href={{ pathname: '/exercise/[id]', params: { id: e.id } }} asChild>
             <Pressable style={{
-              flexDirection: 'row', justifyContent: 'space-between', paddingVertical: Spacing.md,
+              flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: Spacing.md,
               borderTopWidth: i ? 1 : 0, borderColor: Colors.border,
             }}>
-              <Text>{e.name}</Text>
-              <Text variant="caption" muted style={{ textTransform: 'capitalize' }}>
-                {e.focus} · L{e.level}
-              </Text>
+              <View style={{ gap: 2 }}>
+                <Text variant="label">{e.name}</Text>
+                <FocusTag focus={e.focus} />
+              </View>
+              <Text variant="caption" muted>{['Beginner', 'Intermediate', 'Advanced'][e.level - 1]}</Text>
             </Pressable>
           </Link>
         ))}

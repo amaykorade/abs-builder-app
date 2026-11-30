@@ -12,6 +12,16 @@ export const Colors = {
   danger: '#FF5A5F',
 } as const;
 
+/** One colour per core area, so users can scan what a workout or move targets. */
+export const FocusColors = {
+  upper: '#C6FF3D',
+  lower: '#5AC8FA',
+  obliques: '#FF8A3D',
+  stability: '#B18CFF',
+} as const;
+
+export const FocusLabels = { upper: 'Upper abs', lower: 'Lower abs', obliques: 'Obliques', stability: 'Core' } as const;
+
 export const Spacing = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32, xxl: 48 } as const;
 
 export const Radius = { sm: 10, md: 16, lg: 24, pill: 999 } as const;
