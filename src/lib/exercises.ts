@@ -16,7 +16,6 @@ export type Exercise = {
   mistakes: string[];
 };
 
-// shortcut: no video/animation per exercise yet, add a `media` field when the content is shot.
 export const EXERCISES: Exercise[] = [
   // Upper abs / flexion
   { id: 'crunch', name: 'Crunch', focus: 'upper', level: 1, kind: 'reps', base: 15,

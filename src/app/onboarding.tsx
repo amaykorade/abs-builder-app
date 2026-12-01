@@ -1,12 +1,13 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
-import { Button, Card, Chip, ProgressBar, Screen, Stat, Stepper, Text } from '@/components/ui';
+import { ExerciseDemo } from '@/components/exercise-demo';
+import { Button, Card, Chip, Icon, ProgressBar, Screen, Stat, Stepper, Text } from '@/components/ui';
 import { Colors, Spacing } from '@/constants/theme';
 import { absBodyFat, dailyTargets, weeksToAbs, type Profile } from '@/lib/plan';
+import { prefersImperial, units } from '@/lib/units';
 import { useAppStore } from '@/store/app-store';
 
-// shortcut: metric units only, add a kg/lb + cm/ft toggle before launch in the US.
 const BODY_FAT = {
   male: [10, 15, 20, 25, 30],
   female: [18, 22, 27, 32, 37],
@@ -17,15 +18,39 @@ export default function Onboarding() {
   const setProfile = useAppStore((s) => s.setProfile);
   const [step, setStep] = useState(0);
   const [p, setP] = useState<Profile>({
-    sex: 'male', age: 25, heightCm: 175, weightKg: 75, bodyFat: 20, level: 1, daysPerWeek: 3,
+    sex: 'male', age: 25, heightCm: 175, weightKg: 75, bodyFat: 20, level: 1, daysPerWeek: 3, imperial: prefersImperial(),
   });
   const update = (patch: Partial<Profile>) => setP((prev) => ({ ...prev, ...patch }));
+  const u = units(p.imperial);
+  const unitChips = (
+    <View style={{ flexDirection: 'row', gap: Spacing.sm }}>
+      {([false, true] as const).map((imperial) => (
+        <View key={String(imperial)} style={{ flex: 1 }}>
+          <Chip label={imperial ? 'lb · ft' : 'kg · cm'} selected={!!p.imperial === imperial} onPress={() => update({ imperial })} />
+        </View>
+      ))}
+    </View>
+  );
 
   const steps: { title: string; subtitle?: string; body: ReactNode }[] = [
     {
       title: 'Build abs that actually show',
       subtitle: 'Everyone has abs. You see them when you train your core and lose the fat on top. This plan does both.',
-      body: null,
+      body: (
+        <>
+          <ExerciseDemo exerciseId="crunch" label="Crunch" />
+          {[
+            'Watch every move in 3D before you do it',
+            '10–15 minute workouts that get harder each week',
+            'Every set tracked, so you see real progress',
+          ].map((t) => (
+            <View key={t} style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.sm }}>
+              <Icon name="check" size={18} color={Colors.accent} />
+              <Text>{t}</Text>
+            </View>
+          ))}
+        </>
+      ),
     },
     {
       title: 'Your sex',
@@ -36,8 +61,27 @@ export default function Onboarding() {
       )),
     },
     { title: 'Your age', body: <Stepper value={p.age} min={16} max={80} unit="yrs" onChange={(age) => update({ age })} /> },
-    { title: 'Your height', body: <Stepper value={p.heightCm} min={130} max={220} unit="cm" onChange={(heightCm) => update({ heightCm })} /> },
-    { title: 'Your weight', body: <Stepper value={p.weightKg} step={0.5} min={35} max={200} unit="kg" onChange={(weightKg) => update({ weightKg })} /> },
+    {
+      title: 'Your height',
+      body: (
+        <>
+          {unitChips}
+          <Stepper value={u.toLength(p.heightCm)} min={u.toLength(130)} max={u.toLength(220)} unit={u.length}
+            onChange={(v) => update({ heightCm: u.fromLength(v) })} />
+          {p.imperial && <Text muted style={{ textAlign: 'center' }}>{u.height(p.heightCm)}</Text>}
+        </>
+      ),
+    },
+    {
+      title: 'Your weight',
+      body: (
+        <>
+          {unitChips}
+          <Stepper value={p.imperial ? Math.round(u.toWeight(p.weightKg)) : u.toWeight(p.weightKg)} step={p.imperial ? 1 : 0.5} min={u.toWeight(35)} max={u.toWeight(200)} unit={u.weight}
+            onChange={(v) => update({ weightKg: u.fromWeight(v) })} />
+        </>
+      ),
+    },
     {
       title: 'Where are you now?',
       subtitle: 'Your best guess is fine. You will track real progress with weekly check-ins.',
@@ -63,6 +107,8 @@ export default function Onboarding() {
   ];
 
   const last = step === steps.length - 1;
+  // The lb stepper shows whole pounds; save that, not the unrounded kg it came from.
+  const saved = p.imperial ? { ...p, weightKg: u.fromWeight(Math.round(u.toWeight(p.weightKg))) } : p;
   const current = steps[step];
 
   return (
@@ -87,7 +133,7 @@ export default function Onboarding() {
       </View>
 
       <Button title={last ? 'Start my plan' : step === 0 ? 'Get started' : 'Continue'}
-        onPress={() => (last ? setProfile(p) : setStep(step + 1))} />
+        onPress={() => (last ? setProfile(saved) : setStep(step + 1))} />
     </Screen>
   );
 }

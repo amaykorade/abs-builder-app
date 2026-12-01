@@ -11,6 +11,8 @@ export type Profile = {
   bodyFat: number;
   level: Level;
   daysPerWeek: 3 | 4;
+  /** show lb / ft-in; values are still stored in kg / cm */
+  imperial?: boolean;
 };
 
 export type Step = {
@@ -56,18 +58,24 @@ export function buildWorkout(level: Level, index: number, daysPerWeek: number): 
 }
 
 export type Phase =
+  | { type: 'demo'; seconds: number; exerciseId: string }
   | { type: 'work'; exerciseId: string; set: number; sets: number; target: number; timed: boolean }
   | { type: 'rest'; seconds: number; nextExerciseId: string };
 
-/** Flatten a workout into the player's sequence of work and rest phases (no rest after the last set). */
+export const GET_READY_SEC = 10;
+
+/**
+ * Flatten a workout into the player's phases. Every exercise opens with a watch-the-form demo
+ * (the get-ready countdown, or the rest after the previous exercise), then work/rest between its sets.
+ */
 export function workoutPhases(steps: Step[]): Phase[] {
   const phases: Phase[] = [];
   steps.forEach((s, i) => {
+    phases.push({ type: 'demo', seconds: i === 0 ? GET_READY_SEC : steps[i - 1].restSec, exerciseId: s.exerciseId });
     const timed = EXERCISE_BY_ID[s.exerciseId].kind === 'time';
     for (let set = 1; set <= s.sets; set++) {
       phases.push({ type: 'work', exerciseId: s.exerciseId, set, sets: s.sets, target: s.target, timed });
-      const next = set < s.sets ? s.exerciseId : steps[i + 1]?.exerciseId;
-      if (next) phases.push({ type: 'rest', seconds: s.restSec, nextExerciseId: next });
+      if (set < s.sets) phases.push({ type: 'rest', seconds: s.restSec, nextExerciseId: s.exerciseId });
     }
   });
   return phases;

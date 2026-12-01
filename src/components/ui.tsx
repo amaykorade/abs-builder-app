@@ -1,5 +1,6 @@
+import * as Haptics from 'expo-haptics';
 import { SymbolView } from 'expo-symbols';
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -13,7 +14,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Colors, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { Colors, FocusColors, FocusLabels, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 
 const ICONS = {
   today: { ios: 'flame.fill', android: 'local_fire_department' },
@@ -28,6 +29,14 @@ const ICONS = {
 } as const;
 
 export type IconName = keyof typeof ICONS;
+
+// Fire-and-forget: haptics are a nicety, so a device without them (Low Power Mode, web) must never throw.
+export const haptic = {
+  tap: () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}),
+  tick: () => Haptics.selectionAsync().catch(() => {}),
+  success: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}),
+  warn: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {}),
+};
 
 export function Icon({ name, size = 22, color = Colors.text }: { name: IconName; size?: number; color?: ColorValue }) {
   const n = ICONS[name];
@@ -72,7 +81,10 @@ export function Button({
     <Pressable
       accessibilityRole="button"
       disabled={disabled}
-      onPress={onPress}
+      onPress={() => {
+        haptic.tap();
+        onPress();
+      }}
       style={({ pressed }) => [
         styles.button,
         { backgroundColor: primary ? Colors.accent : Colors.cardAlt },
@@ -86,17 +98,39 @@ export function Button({
   );
 }
 
-export function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+export function Chip({ label, selected, onPress, tone = Colors.accent }: { label: string; selected: boolean; onPress: () => void; tone?: string }) {
   return (
     <Pressable
       accessibilityRole="radio"
       accessibilityState={{ selected }}
-      onPress={onPress}
-      style={[styles.chip, selected && { borderColor: Colors.accent, backgroundColor: Colors.cardAlt }]}>
-      <Text variant="label" style={selected && { color: Colors.accent }}>
+      onPress={() => {
+        haptic.tick();
+        onPress();
+      }}
+      style={[styles.chip, selected && { borderColor: tone, backgroundColor: Colors.cardAlt }]}>
+      <Text variant="label" style={selected && { color: tone }}>
         {label}
       </Text>
     </Pressable>
+  );
+}
+
+/** Small rounded label, e.g. a streak or a week marker. */
+export function Pill({ children, color = Colors.muted }: { children: ReactNode; color?: string }) {
+  return (
+    <View style={[styles.pill, { borderColor: color }]}>
+      <Text variant="caption" style={{ color, fontWeight: '700' }}>{children}</Text>
+    </View>
+  );
+}
+
+/** Colour-coded core area: dot + name. */
+export function FocusTag({ focus }: { focus: keyof typeof FocusColors }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: FocusColors[focus] }} />
+      <Text variant="caption" muted>{FocusLabels[focus]}</Text>
+    </View>
   );
 }
 
@@ -135,10 +169,39 @@ export function Stepper({
   max: number;
   unit: string;
 }) {
-  const set = (v: number) => onChange(Math.round(Math.min(max, Math.max(min, v)) * 10) / 10);
+  const clamp = (v: number) => Math.round(Math.min(max, Math.max(min, v)) * 10) / 10;
+  const set = (v: number) => {
+    haptic.tick();
+    onChange(clamp(v));
+  };
+  // Hold to repeat, speeding up: going from 75 to 95 kg shouldn't take 40 taps.
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const hold = (dir: 1 | -1) => {
+    let v = value;
+    let delay = 380;
+    const tick = () => {
+      v = clamp(v + dir * step);
+      set(v);
+    };
+    tick();
+    const repeat = () => {
+      tick();
+      delay = Math.max(45, delay * 0.8);
+      timer.current = setTimeout(repeat, delay);
+    };
+    timer.current = setTimeout(repeat, delay);
+  };
+  const release = () => clearTimeout(timer.current);
   return (
-    <View style={styles.stepper}>
-      <Pressable accessibilityLabel={`Decrease ${unit}`} onPress={() => set(value - step)} style={styles.stepBtn}>
+    <View
+      style={styles.stepper}
+      accessible
+      accessibilityRole="adjustable"
+      accessibilityLabel={unit}
+      accessibilityValue={{ text: `${value} ${unit}` }}
+      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+      onAccessibilityAction={(e) => set(value + (e.nativeEvent.actionName === 'increment' ? step : -step))}>
+      <Pressable onPressIn={() => hold(-1)} onPressOut={release} style={styles.stepBtn}>
         <Text variant="title">−</Text>
       </Pressable>
       <Text variant="title" style={{ minWidth: 120, textAlign: 'center' }}>
@@ -148,7 +211,7 @@ export function Stepper({
           {unit}
         </Text>
       </Text>
-      <Pressable accessibilityLabel={`Increase ${unit}`} onPress={() => set(value + step)} style={styles.stepBtn}>
+      <Pressable onPressIn={() => hold(1)} onPressOut={release} style={styles.stepBtn}>
         <Text variant="title">+</Text>
       </Pressable>
     </View>
@@ -210,6 +273,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderRadius: Radius.pill, paddingHorizontal: 10, paddingVertical: 4 },
   track: { height: 8, borderRadius: Radius.pill, backgroundColor: Colors.cardAlt, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: Radius.pill },
 });

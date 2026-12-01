@@ -59,12 +59,17 @@ test('streak counts back from today or yesterday', () => {
   assert.equal(streak(['2026-11-17'], today), 0);
 });
 
-test('workoutPhases alternates work and rest, no trailing rest', () => {
+test('workoutPhases: a form demo before every exercise, rests between its sets, no trailing rest', () => {
   const steps = buildWorkout(2, 0, 3);
   const phases = workoutPhases(steps);
   const work = phases.filter((p) => p.type === 'work');
   assert.equal(work.length, steps.reduce((n, s) => n + s.sets, 0));
-  assert.equal(phases.length, work.length * 2 - 1);
+  assert.deepEqual(phases[0], { type: 'demo', seconds: 10, exerciseId: steps[0].exerciseId });
+  const demos = phases.filter((p) => p.type === 'demo');
+  assert.deepEqual(demos.map((d) => d.exerciseId), steps.map((s) => s.exerciseId));
+  // each demo comes right before that exercise's first set
+  phases.forEach((p, i) => p.type === 'demo' && assert.deepEqual(phases[i + 1], { ...phases[i + 1], type: 'work', exerciseId: p.exerciseId, set: 1 }));
+  assert.equal(phases.length, work.length * 2);
   assert.equal(phases.at(-1)?.type, 'work');
   assert.ok(workoutMinutes(steps) >= 5 && workoutMinutes(steps) <= 25);
 });
