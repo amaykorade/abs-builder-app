@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { Button, Card, Chip, Screen, Stat, Text } from '@/components/ui';
 import { Colors, Spacing } from '@/constants/theme';
 import { dailyTargets } from '@/lib/plan';
+import { units } from '@/lib/units';
 import { useAppStore } from '@/store/app-store';
 
 export default function Profile() {
@@ -12,12 +13,13 @@ export default function Profile() {
   const setProfile = useAppStore((s) => s.setProfile);
   const [confirming, setConfirming] = useState(false);
   const t = dailyTargets(profile);
+  const u = units(profile.imperial);
 
   const rows: [string, string][] = [
     ['Sex', profile.sex === 'male' ? 'Male' : 'Female'],
     ['Age', `${profile.age}`],
-    ['Height', `${profile.heightCm} cm`],
-    ['Starting weight', `${profile.weightKg} kg`],
+    ['Height', u.height(profile.heightCm)],
+    ['Starting weight', `${u.toWeight(profile.weightKg)} ${u.weight}`],
     ['Starting body fat', `~${profile.bodyFat}%`],
   ];
 
@@ -45,6 +47,13 @@ export default function Profile() {
         <View style={{ flexDirection: 'row', gap: Spacing.sm }}>
           {([3, 4] as const).map((d) => (
             <Chip key={d} label={`${d} days`} selected={profile.daysPerWeek === d} onPress={() => setProfile({ ...profile, daysPerWeek: d })} />
+          ))}
+        </View>
+        <Text variant="label" style={{ marginTop: Spacing.sm }}>Units</Text>
+        <View style={{ flexDirection: 'row', gap: Spacing.sm }}>
+          {([false, true] as const).map((imperial) => (
+            <Chip key={String(imperial)} label={imperial ? 'lb · ft' : 'kg · cm'} selected={!!profile.imperial === imperial}
+              onPress={() => setProfile({ ...profile, imperial })} />
           ))}
         </View>
       </Card>

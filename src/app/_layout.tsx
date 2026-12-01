@@ -1,9 +1,12 @@
-import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, Stack, ThemeProvider, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { View } from 'react-native';
 
-import { Colors } from '@/constants/theme';
+import { Button, Text } from '@/components/ui';
+
+import { Colors, Spacing } from '@/constants/theme';
 import { useAppStore, useHydrated } from '@/store/app-store';
 
 SplashScreen.preventAutoHideAsync();
@@ -37,5 +40,19 @@ export default function RootLayout() {
         </Stack.Protected>
       </Stack>
     </ThemeProvider>
+  );
+}
+
+/** Shown instead of a white screen if any route throws. Saved progress is untouched. */
+export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
+  useEffect(() => {
+    SplashScreen.hideAsync();
+  }, []);
+  return (
+    <View style={{ flex: 1, backgroundColor: Colors.bg, justifyContent: 'center', padding: Spacing.lg, gap: Spacing.md }}>
+      <Text variant="title">Something went wrong</Text>
+      <Text muted>Your workouts and progress are safe. Try again, and if it keeps happening, restart the app.</Text>
+      <Button title="Try again" onPress={retry} />
+    </View>
   );
 }

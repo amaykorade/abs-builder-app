@@ -15,7 +15,7 @@ from mathutils import Quaternion, Vector
 
 blend, demos_json, exercise, out, *flags = sys.argv[sys.argv.index("--") + 1:]
 still = "--still" in flags
-FPS = 24
+FPS = 30  # 24 looked choppy on slow, controlled moves
 
 bpy.ops.wm.open_mainfile(filepath=blend)
 scene = bpy.context.scene
@@ -222,14 +222,25 @@ def raw_pose(t):
     for s0, s1, i, j in SEGS:
         if t < s1 or (s0, s1, i, j) == SEGS[-1]:
             u = 0 if i == j else min(1, (t - s0) / (s1 - s0))
-            return blend(KEYS[i], KEYS[j], (1 - math.cos(math.pi * u)) / 2)
+            return blend(KEYS[i], KEYS[j], ease(u, KEYS[i].get("pass"), KEYS[j].get("pass")))
+
+
+def ease(u, from_pass, to_pass):
+    """Slow in/out at real poses; keep moving through `pass` keys so a swing doesn't stop dead mid-way."""
+    if from_pass and to_pass:
+        return u
+    if from_pass:
+        return math.sin(math.pi / 2 * u)
+    if to_pass:
+        return 1 - math.cos(math.pi / 2 * u)
+    return (1 - math.cos(math.pi * u)) / 2
 
 
 def pose_at(t):
     p = raw_pose(t)
     late = raw_pose(t - LAG)
     p["head"] = p["torso"] + mix(0, late["head"] - late["torso"], 1)  # head keeps the neck angle it had a moment ago
-    if demo.get("breathe"):
+    if demo.get("breathe", True):  # a living body is never perfectly still, even in a pause
         p["breath"] = 1.6 * math.sin(2 * math.pi * BREATHS * (t % DURATION) / DURATION)
     return p
 
@@ -401,7 +412,9 @@ for attr, val in (("use_raytracing", True), ("use_gtao", True), ("use_shadows", 
 
 center = (lo_all + hi_all) / 2
 # Camera: side (or front) view, optionally swung round by `cam: [azimuth, elevation]` degrees.
-az, el = (math.radians(x) for x in demo.get("cam", [0, 16.7]))
+CAM = demo.get("cam", [0, 16.7])
+az, el = math.radians(CAM[0]), math.radians(CAM[1])
+ZOOM = CAM[2] if len(CAM) > 2 else 1.0  # >1 moves closer, for views where auto-framing leaves the body small
 UP = Vector((0, 0, 1))
 h = Quaternion(UP, az) @ TOWARD_CAM  # horizontal direction from the body toward the camera
 r = (-h).cross(UP)  # screen right
@@ -444,7 +457,7 @@ extent = lambda v: max(c.dot(v) for c in corners) - min(c.dot(v) for c in corner
 span_w, span_h = extent(r) * 1.07, extent(cam_up) * 1.15 + 0.08
 dist = max(span_w / 2 / math.tan(half_h), span_h / 2 / math.tan(half_v))
 target = Vector((center.x, center.y, lo_all.z + (hi_all.z - lo_all.z) * 0.5))
-cam.location = target + to_cam * dist * 1.04
+cam.location = target + to_cam * dist * 1.04 / ZOOM
 cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
 
 # --- render ---
@@ -466,7 +479,7 @@ try:  # bloom around the glowing muscle (compositor API moved in Blender 5)
         if k in glare.inputs:
             glare.inputs[k].default_value = v
     if "Threshold" in glare.inputs:
-        glare.inputs["Threshold"].default_value = 1.6
+        glare.inputs["Threshold"].default_value = 3.0  # only the emissive muscles bloom; brightly lit white skin stays crisp
     if "Size" in glare.inputs:
         glare.inputs["Size"].default_value = 0.4
     tree.links.new(rl.outputs["Image"], glare.inputs["Image"])

@@ -11,6 +11,8 @@ export type Profile = {
   bodyFat: number;
   level: Level;
   daysPerWeek: 3 | 4;
+  /** show lb / ft-in; values are still stored in kg / cm */
+  imperial?: boolean;
 };
 
 export type Step = {

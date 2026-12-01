@@ -7,6 +7,7 @@ import { Colors, Radius, Spacing } from '@/constants/theme';
 import { EXERCISE_BY_ID } from '@/lib/exercises';
 import { dayKey, weeksToAbs } from '@/lib/plan';
 import { exerciseStats, recentDays, totals } from '@/lib/stats';
+import { units } from '@/lib/units';
 import { useAppStore } from '@/store/app-store';
 
 // shortcut: no progress photos yet, add expo-image-picker + before/after slider next.
@@ -16,6 +17,7 @@ export default function Progress() {
   const completed = useAppStore((s) => s.completed);
   const sets = useAppStore((s) => s.sets);
   const addCheckIn = useAppStore((s) => s.addCheckIn);
+  const u = units(profile.imperial);
 
   const last = checkIns.at(-1);
   const [weightKg, setWeight] = useState(last?.weightKg ?? profile.weightKg);
@@ -24,7 +26,7 @@ export default function Progress() {
 
   const start = checkIns[0]?.weightKg ?? profile.weightKg;
   const current = last?.weightKg ?? start;
-  const change = Math.round((current - start) * 10) / 10;
+  const change = Math.round((u.toWeight(current) - u.toWeight(start)) * 10) / 10;
   const minutes = Math.round(completed.reduce((t, c) => t + c.durationSec, 0) / 60);
 
   const trained = totals(sets);
@@ -145,8 +147,8 @@ export default function Progress() {
       )}
       <Card>
         <View style={{ flexDirection: 'row' }}>
-          <Stat label="current kg" value={`${current}`} />
-          <Stat label="change" value={`${change > 0 ? '+' : ''}${change} kg`} />
+          <Stat label={`current ${u.weight}`} value={`${u.toWeight(current)}`} />
+          <Stat label="change" value={`${change > 0 ? '+' : ''}${change} ${u.weight}`} />
           <Stat label="weeks to abs" value={`~${weeksToAbs(profile, current)}`} />
         </View>
       </Card>
@@ -163,7 +165,7 @@ export default function Progress() {
               gap: Spacing.xs,
               height: 120,
             }}
-            accessibilityLabel={`Weight check-ins: ${recent.map((c) => c.weightKg).join(', ')} kg`}
+            accessibilityLabel={`Weight check-ins: ${recent.map((c) => u.toWeight(c.weightKg)).join(', ')} ${u.weight}`}
           >
             {recent.map((c, i) => (
               <View
@@ -189,11 +191,13 @@ export default function Progress() {
         <Text variant="caption" muted>
           Weight
         </Text>
-        <Stepper value={weightKg} step={0.1} min={35} max={200} unit="kg" onChange={setWeight} />
+        <Stepper value={u.toWeight(weightKg)} step={u.weight === 'lb' ? 0.2 : 0.1} min={u.toWeight(35)} max={u.toWeight(200)} unit={u.weight}
+          onChange={(v) => setWeight(u.fromWeight(v))} />
         <Text variant="caption" muted>
           Waist (at belly button)
         </Text>
-        <Stepper value={waistCm} step={0.5} min={40} max={180} unit="cm" onChange={setWaist} />
+        <Stepper value={u.toLength(waistCm)} step={0.5} min={u.toLength(40)} max={u.toLength(180)} unit={u.length}
+          onChange={(v) => setWaist(u.fromLength(v))} />
         <Button title={checkedInToday ? 'Update today’s check-in' : 'Save check-in'} onPress={() => addCheckIn({ weightKg, waistCm })} />
       </Card>
     </Screen>

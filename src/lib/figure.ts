@@ -24,6 +24,8 @@ export type Pose = {
   ms?: number;
   /** 3D renderer: ms to hold this key before moving on */
   hold?: number;
+  /** 3D renderer: the body swings through this key without stopping (e.g. the middle of a side-to-side move) */
+  pass?: boolean;
   /** 3D renderer: muscle glow at this key, 0–1 (default 0 for the first key, 1 for the rest) */
   glow?: number;
   /** 3D renderer only: extra rotation of a rig bone (and everything below it) about a world axis or its own length, for twists and side bends */
@@ -44,10 +46,10 @@ export type Demo = {
   plane?: 'front';
   /** 3D renderer: limbs whose hands/feet stay planted where they touch down in the first key (IK) */
   pins?: ('hands' | 'feet')[];
-  /** 3D renderer: chest rises and falls (holds) */
+  /** 3D renderer: chest rises and falls; on by default, `false` to turn off */
   breathe?: boolean;
-  /** 3D renderer only: camera [azimuth, elevation] in degrees, swung from the side (or front) view toward the feet */
-  cam?: [number, number];
+  /** 3D renderer only: camera [azimuth, elevation] in degrees, swung from the side (or front) view toward the feet, and optional zoom (>1 = closer) */
+  cam?: [number, number] | [number, number, number];
 };
 
 export type Point = [number, number];
@@ -167,7 +169,9 @@ const tabletop: Pose = { torso: 8, head: 3, arm: [270, 270], arm2: [270, 270], l
 /** Hips lifted in a bridge, feet planted, arms flat beside the body. */
 const bridge: Pose = { torso: 205, head: 200, arm: [318, 0], leg: [15, 280], leg2: [15, 280] };
 /** Heel taps: side-bend the upper back, arms angled out past the legs. */
-const tap = (deg: number): Rot => ({ spine03: ['z', deg], 'upperarm01.R': ['z', -18], 'upperarm01.L': ['z', 18] });
+const tap = (deg: number): Rot => ({
+  spine04: ['z', deg * 0.25], spine03: ['z', deg * 0.35], spine02: ['z', deg * 0.4], 'upperarm01.R': ['z', -18], 'upperarm01.L': ['z', 18],
+});
 const twist = (deg: number): Rot => ({ spine03: ['self', deg / 2], spine01: ['self', deg / 2] });
 
 // shortcut: side-view only, so rotation moves (twists, wipers) are approximated; replace with filmed demos later.
@@ -206,12 +210,12 @@ export const DEMOS: Record<string, Demo> = {
     frames: [{ ...sidePlank, ms: 1300, hold: 1600, glow: 0.7 }, { ...sidePlank, torso: 166, head: 166, leg: [346, 346], ms: 1300, hold: 1600 }],
   },
   'heel-taps': {
-    cam: [40, 30],
+    cam: [70, 32, 1.3], // from the feet end, so the side-to-side reach reads clearly
     frames: [
-      { ...supine, torso: 162, head: 150, arm: [345, 345], rot: tap(0), ms: 420, glow: 0.6 },
-      { ...supine, torso: 162, head: 150, arm: [345, 345], rot: tap(32), ms: 480, hold: 150 }, // side-bend, fingers to the right heel
-      { ...supine, torso: 162, head: 150, arm: [345, 345], rot: tap(0), ms: 420, glow: 0.6 },
-      { ...supine, torso: 162, head: 150, arm: [345, 345], rot: tap(-32), ms: 480, hold: 150 },
+      { ...supine, torso: 162, head: 150, arm: [345, 345], rot: tap(0), ms: 700, glow: 0.6, pass: true },
+      { ...supine, torso: 162, head: 150, arm: [345, 345], rot: tap(32), ms: 700, hold: 120 }, // side-bend, fingers to the right heel
+      { ...supine, torso: 162, head: 150, arm: [345, 345], rot: tap(0), ms: 700, glow: 0.6, pass: true },
+      { ...supine, torso: 162, head: 150, arm: [345, 345], rot: tap(-32), ms: 700, hold: 120 },
     ],
   },
   'bird-dog': {
@@ -234,8 +238,8 @@ export const DEMOS: Record<string, Demo> = {
   bicycle: {
     cam: [25, 22],
     frames: [
-      { torso: 155, head: 145, arm: [130, 300], leg: [110, 15], leg2: [15, 15], rot: twist(-40), ms: 560, hold: 140 }, // left elbow to right knee
-      { torso: 155, head: 145, arm: [130, 300], leg: [15, 15], leg2: [110, 15], rot: twist(40), ms: 560, hold: 140 },
+      { torso: 155, head: 145, arm: [130, 300], leg: [110, 15], leg2: [15, 15], rot: twist(-40), ms: 620, hold: 40 }, // left elbow to right knee
+      { torso: 155, head: 145, arm: [130, 300], leg: [15, 15], leg2: [110, 15], rot: twist(40), ms: 620, hold: 40 },
     ],
   },
   'leg-raise': {
@@ -255,18 +259,18 @@ export const DEMOS: Record<string, Demo> = {
   'russian-twist': {
     cam: [35, 25],
     frames: [
-      { ...vSit, rot: twist(0), ms: 380, glow: 0.5 },
+      { ...vSit, rot: twist(0), ms: 380, glow: 0.5, pass: true },
       { ...vSit, rot: twist(45), ms: 420, hold: 160 }, // rotate from the ribs, hands follow
-      { ...vSit, rot: twist(0), ms: 380, glow: 0.5 },
+      { ...vSit, rot: twist(0), ms: 380, glow: 0.5, pass: true },
       { ...vSit, rot: twist(-45), ms: 420, hold: 160 },
     ],
   },
   'mountain-climber': {
     anchor: 'hand', pins: ['hands'],
     frames: [
-      { ...highPlank, ms: 260, glow: 0.6 },
+      { ...highPlank, ms: 260, glow: 0.6, pass: true },
       { ...highPlank, leg: [320, 175], leg2: highPlank.leg, ms: 300, hold: 60 }, // drive the right knee in
-      { ...highPlank, ms: 260, glow: 0.6 },
+      { ...highPlank, ms: 260, glow: 0.6, pass: true },
       { ...highPlank, leg2: [320, 175], ms: 300, hold: 60 },
     ],
   },
@@ -315,9 +319,9 @@ export const DEMOS: Record<string, Demo> = {
   'windshield-wiper': {
     cam: [60, 30],
     frames: [
-      { ...supine, leg: [90, 90], rot: wipe(0), ms: 900, glow: 0.5 },
+      { ...supine, leg: [90, 90], rot: wipe(0), ms: 900, glow: 0.5, pass: true },
       { ...supine, leg: [90, 90], rot: wipe(55), ms: 900, hold: 250 }, // legs together sweep right
-      { ...supine, leg: [90, 90], rot: wipe(0), ms: 900, glow: 0.5 },
+      { ...supine, leg: [90, 90], rot: wipe(0), ms: 900, glow: 0.5, pass: true },
       { ...supine, leg: [90, 90], rot: wipe(-55), ms: 900, hold: 250 },
     ],
   },
@@ -387,10 +391,12 @@ export const WRONG: Record<string, Wrong> = {
   'heel-taps': {
     mistake: 'Neck strain', strain: 'neck',
     demo: {
-      cam: [40, 30],
+      cam: [70, 32, 1.3], // from the feet end, so the side-to-side reach reads clearly
       frames: [
-        { ...supine, torso: 162, head: 115, arm: [345, 345], rot: tap(32), ms: 500, hold: 150 }, // chin cranked to the chest
-        { ...supine, torso: 162, head: 115, arm: [345, 345], rot: tap(-32), ms: 500, hold: 150 },
+        { ...supine, torso: 162, head: 115, arm: [345, 345], rot: tap(0), ms: 700, pass: true }, // chin cranked to the chest
+        { ...supine, torso: 162, head: 115, arm: [345, 345], rot: tap(32), ms: 700, hold: 120 },
+        { ...supine, torso: 162, head: 115, arm: [345, 345], rot: tap(0), ms: 700, pass: true },
+        { ...supine, torso: 162, head: 115, arm: [345, 345], rot: tap(-32), ms: 700, hold: 120 },
       ],
     },
   },
